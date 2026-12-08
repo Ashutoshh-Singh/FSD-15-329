@@ -1,0 +1,16 @@
+{
+  "name": "fsd-15-329-experiment-7",
+  "version": "1.0.0",
+  "description": "Experiment 7: MongoDB database studentDB and students collection setup with Node.js driver and mongodb-memory-server.",
+  "private": true,
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test test.js"
+  },
+  "dependencies": {
+    "mongodb": "^6.12.0"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^10.1.4"
+  }
+}
