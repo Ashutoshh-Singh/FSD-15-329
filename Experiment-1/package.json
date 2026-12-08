@@ -1,0 +1,14 @@
+{
+  "name": "fsd-15-329-experiment-1",
+  "version": "1.0.0",
+  "description": "Experiment 1: Custom EventEmitter, DOM-like event simulation, Event Loop visualization, and fs CRUD.",
+  "private": true,
+  "scripts": {
+    "task1": "node 1-custom-event-emitter.js",
+    "task1:interactive": "node 1-custom-event-emitter.js --interactive",
+    "task2": "node 2-dom-event-simulation.js",
+    "task3": "node 3-event-loop-visualizer.js",
+    "task4": "node 4-fs-crud.js",
+    "test": "node --test test.js"
+  }
+}

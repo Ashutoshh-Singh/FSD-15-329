@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Node.js Event Loop Visualizer</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --secondary: #f1f5f9;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --accent: #0284c7;
+      --c1: #7c3aed;
+      --c2: #0891b2;
+      --c3: #d97706;
+      --c4: #059669;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --secondary: #0f172a;
+        --border: #334155;
+        --fg: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --accent: #38bdf8;
+        --c1: #c084fc;
+        --c2: #22d3ee;
+        --c3: #fbbf24;
+        --c4: #34d399;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    code, pre, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .controls, .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .tabs {
+      overflow-x: auto;
+      white-space: nowrap;
+      flex-wrap: nowrap;
+      padding-bottom: 2px;
+    }
+
+    button {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--secondary);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    button.primary:hover:not(:disabled) {
+      opacity: 0.9;
+      background: var(--primary);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .banner-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    .phase-label {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .note {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 900px) {
+      .grid-main {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .section-title span {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+    }
+
+    pre {
+      margin: 0;
+      padding: 12px;
+      border-radius: 6px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+
+    .queues-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 540px) {
+      .queues-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .q-title {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    ul, ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .q-list {
+      min-height: 52px;
+    }
+
+    .item {
+      padding: 5px 8px;
+      border-radius: 5px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+    }
+
+    .empty {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .out-item {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 5px;
+      background: var(--secondary);
+      border: 1px solid var(--border);
+    }
+
+    .out-idx {
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Node.js Event Loop Visualizer</h1>
+        <p class="subtitle">
+          Interactive step-by-step trace of <code>process.nextTick</code>,
+          <code>Promise</code> microtasks, <code>setImmediate</code>, and <code>setTimeout</code>
+        </p>
+      </div>
+      <div class="controls">
+        <button id="btn-prev" type="button">Prev</button>
+        <button id="btn-play" type="button" class="primary">Play</button>
+        <button id="btn-next" type="button">Next</button>
+        <button id="btn-reset" type="button">Reset</button>
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Scenarios">
+      <button data-scenario="topLevel" class="scenario-tab" role="tab">1. Top-Level Script</button>
+      <button data-scenario="insideIO" class="scenario-tab" role="tab">2. Inside I/O (fs.readFile)</button>
+      <button data-scenario="interCallback" class="scenario-tab" role="tab">3. Inter-Callback Microtasks</button>
+    </div>
+
+    <section class="card">
+      <div class="banner-top">
+        <span id="step-badge" class="badge mono">Step 0 / 0</span>
+        <span id="phase-badge" class="phase-label">Ready</span>
+      </div>
+      <div id="step-explanation"></div>
+      <p id="scenario-note" class="note"></p>
+    </section>
+
+    <div class="grid-main">
+      <div class="stack">
+        <div class="card">
+          <h2 class="section-title">
+            libuv Phases &amp; Microtask Checkpoint
+            <span>Active node highlighted</span>
+          </h2>
+          <div class="svg-wrap">
+            <svg viewBox="0 0 420 310" role="img" aria-label="Node.js event loop phase diagram">
+              <path d="M 145 52 L 275 52" stroke="var(--border)" stroke-width="2" fill="none" />
+              <path d="M 332 74 L 332 146" stroke="var(--border)" stroke-width="2" fill="none" />
+              <path d="M 332 188 L 332 246 L 275 246" stroke="var(--border)" stroke-width="2" fill="none" />
+              <path d="M 145 246 L 88 246 L 88 188" stroke="var(--border)" stroke-width="2" fill="none" />
+              <path d="M 88 146 L 88 52 L 145 52" stroke="var(--border)" stroke-width="2" fill="none" />
+
+              <rect id="node-SYNC" x="140" y="96" width="140" height="36" rx="8" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="210" y="118" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">Call Stack (Sync)</text>
+
+              <rect id="node-NEXT_TICK" x="140" y="144" width="140" height="34" rx="8" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="210" y="165" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">process.nextTick</text>
+
+              <rect id="node-MICROTASK" x="140" y="188" width="140" height="34" rx="8" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="210" y="209" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">Promise Microtasks</text>
+
+              <rect id="node-TIMERS" x="145" y="30" width="130" height="40" rx="8" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="210" y="48" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">Timers</text>
+              <text x="210" y="63" text-anchor="middle" font-size="12" fill="var(--muted)">setTimeout</text>
+
+              <rect id="node-PENDING" x="285" y="146" width="118" height="42" rx="8" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="344" y="165" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">Pending / Idle</text>
+              <text x="344" y="180" text-anchor="middle" font-size="12" fill="var(--muted)">internal</text>
+
+              <rect id="node-POLL" x="145" y="246" width="130" height="42" rx="8" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="210" y="265" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">Poll (I/O)</text>
+              <text x="210" y="280" text-anchor="middle" font-size="12" fill="var(--muted)">fs.readFile</text>
+
+              <rect id="node-CHECK" x="16" y="146" width="118" height="42" rx="8" fill="var(--secondary)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="75" y="165" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">Check</text>
+              <text x="75" y="180" text-anchor="middle" font-size="12" fill="var(--muted)">setImmediate</text>
+            </svg>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Code Snippet</h2>
+          <pre id="code-view" class="mono"></pre>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="queues-grid">
+          <div class="card">
+            <div class="q-title" style="color: var(--c1);">process.nextTick Queue</div>
+            <ul id="q-nextTick" class="mono q-list"></ul>
+          </div>
+          <div class="card">
+            <div class="q-title" style="color: var(--c2);">Promise Microtask Queue</div>
+            <ul id="q-microtask" class="mono q-list"></ul>
+          </div>
+          <div class="card">
+            <div class="q-title" style="color: var(--c3);">Timers Queue (setTimeout)</div>
+            <ul id="q-timers" class="mono q-list"></ul>
+          </div>
+          <div class="card">
+            <div class="q-title" style="color: var(--c4);">Poll &amp; Check (I/O / setImmediate)</div>
+            <ul id="q-loop" class="mono q-list"></ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Observed Execution Output</h2>
+          <ol id="output-log" class="mono"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      topLevel: {
+        note: 'At top-level, nextTick always drains before Promise microtasks. setTimeout(0) vs setImmediate order is non-deterministic because setTimeout(0) has a 1ms floor.',
+        code: [
+          "console.log('1. sync start');",
+          "setTimeout(() => console.log('setTimeout(0)'), 0);",
+          "setImmediate(() => console.log('setImmediate'));",
+          "Promise.resolve().then(() => console.log('Promise.then'));",
+          "process.nextTick(() => {",
+          "  console.log('nextTick #1');",
+          "  process.nextTick(() => console.log('nextTick #2'));",
+          "});",
+          "console.log('2. sync end');"
+        ].join('\n'),
+        steps: [
+          {
+            active: 'SYNC',
+            phaseLabel: 'Call Stack — Synchronous',
+            explanation: 'Main script starts executing synchronously. setTimeout(0), setImmediate, Promise.then, and process.nextTick are scheduled into their respective queues.',
+            nextTick: ['nextTick #1'],
+            microtask: ['Promise.then'],
+            timers: ['setTimeout(0)'],
+            loop: ['Check: setImmediate'],
+            output: ['1. sync start', '2. sync end']
+          },
+          {
+            active: 'NEXT_TICK',
+            phaseLabel: 'Microtask Checkpoint — nextTick Queue',
+            explanation: 'After the synchronous call stack empties, Node drains process.nextTick completely before Promise microtasks. nextTick #1 runs and schedules nextTick #2.',
+            nextTick: ['nextTick #2'],
+            microtask: ['Promise.then'],
+            timers: ['setTimeout(0)'],
+            loop: ['Check: setImmediate'],
+            output: ['1. sync start', '2. sync end', 'nextTick #1']
+          },
+          {
+            active: 'NEXT_TICK',
+            phaseLabel: 'Microtask Checkpoint — Nested nextTick',
+            explanation: 'Because the nextTick queue must drain to empty before advancing, nested nextTick #2 runs before Promise.then.',
+            nextTick: [],
+            microtask: ['Promise.then'],
+            timers: ['setTimeout(0)'],
+            loop: ['Check: setImmediate'],
+            output: ['1. sync start', '2. sync end', 'nextTick #1', 'nextTick #2']
+          },
+          {
+            active: 'MICROTASK',
+            phaseLabel: 'Microtask Checkpoint — Promise Queue',
+            explanation: 'Now that process.nextTick is empty, V8 drains the Promise microtask queue before entering the libuv event loop phases.',
+            nextTick: [],
+            microtask: [],
+            timers: ['setTimeout(0)'],
+            loop: ['Check: setImmediate'],
+            output: ['1. sync start', '2. sync end', 'nextTick #1', 'nextTick #2', 'Promise.then']
+          },
+          {
+            active: 'TIMERS',
+            phaseLabel: 'libuv — Timers Phase (if >= 1ms elapsed)',
+            explanation: 'If >= 1ms elapsed while entering the loop, Timers fires setTimeout(0) first; if < 1ms elapsed, Timers skips and Check runs setImmediate first.',
+            nextTick: [],
+            microtask: [],
+            timers: [],
+            loop: ['Check: setImmediate'],
+            output: ['1. sync start', '2. sync end', 'nextTick #1', 'nextTick #2', 'Promise.then', 'setTimeout(0) [or after Check]']
+          },
+          {
+            active: 'CHECK',
+            phaseLabel: 'libuv — Check Phase',
+            explanation: 'Check phase executes setImmediate callbacks after Poll completes.',
+            nextTick: [],
+            microtask: [],
+            timers: [],
+            loop: [],
+            output: ['1. sync start', '2. sync end', 'nextTick #1', 'nextTick #2', 'Promise.then', 'setTimeout(0)', 'setImmediate']
+          }
+        ]
+      },
+      insideIO: {
+        note: 'Inside an I/O callback (Poll phase), setImmediate ALWAYS runs before setTimeout(0) because Check immediately follows Poll.',
+        code: [
+          "fs.readFile(__filename, () => {",
+          "  console.log('1. fs.readFile (Poll)');",
+          "  setTimeout(() => console.log('5. setTimeout(0)'), 0);",
+          "  setImmediate(() => console.log('4. setImmediate'));",
+          "  Promise.resolve().then(() => console.log('3. Promise.then'));",
+          "  process.nextTick(() => console.log('2. nextTick'));",
+          "});"
+        ].join('\n'),
+        steps: [
+          {
+            active: 'POLL',
+            phaseLabel: 'libuv — Poll Phase (I/O Callback)',
+            explanation: 'fs.readFile completes and its callback executes in the Poll phase, scheduling setTimeout(0), setImmediate, Promise.then, and process.nextTick.',
+            nextTick: ['nextTick'],
+            microtask: ['Promise.then'],
+            timers: ['setTimeout(0)'],
+            loop: ['Check: setImmediate'],
+            output: ['1. fs.readFile (Poll)']
+          },
+          {
+            active: 'NEXT_TICK',
+            phaseLabel: 'Microtask Checkpoint — nextTick Queue',
+            explanation: 'Right after the Poll callback finishes, process.nextTick runs before leaving the Poll phase.',
+            nextTick: [],
+            microtask: ['Promise.then'],
+            timers: ['setTimeout(0)'],
+            loop: ['Check: setImmediate'],
+            output: ['1. fs.readFile (Poll)', '2. nextTick']
+          },
+          {
+            active: 'MICROTASK',
+            phaseLabel: 'Microtask Checkpoint — Promise Queue',
+            explanation: 'Next, the Promise microtask drains before advancing to the Check phase.',
+            nextTick: [],
+            microtask: [],
+            timers: ['setTimeout(0)'],
+            loop: ['Check: setImmediate'],
+            output: ['1. fs.readFile (Poll)', '2. nextTick', '3. Promise.then']
+          },
+          {
+            active: 'CHECK',
+            phaseLabel: 'libuv — Check Phase',
+            explanation: 'The loop leaves Poll and immediately enters Check, so setImmediate ALWAYS executes before setTimeout(0).',
+            nextTick: [],
+            microtask: [],
+            timers: ['setTimeout(0)'],
+            loop: [],
+            output: ['1. fs.readFile (Poll)', '2. nextTick', '3. Promise.then', '4. setImmediate']
+          },
+          {
+            active: 'TIMERS',
+            phaseLabel: 'libuv — Timers Phase (Next Turn)',
+            explanation: 'After looping past Close back to Timers on the next iteration, setTimeout(0) executes.',
+            nextTick: [],
+            microtask: [],
+            timers: [],
+            loop: [],
+            output: ['1. fs.readFile (Poll)', '2. nextTick', '3. Promise.then', '4. setImmediate', '5. setTimeout(0)']
+          }
+        ]
+      },
+      interCallback: {
+        note: 'In Node.js (v11+), process.nextTick and Promise microtasks drain immediately after EACH callback — even between two setImmediate or two setTimeout callbacks.',
+        code: [
+          "fs.readFile(__filename, () => {",
+          "  setImmediate(() => {",
+          "    console.log('I1');",
+          "    process.nextTick(() => console.log('I1 -> nextTick'));",
+          "    Promise.resolve().then(() => console.log('I1 -> Promise'));",
+          "  });",
+          "  setImmediate(() => console.log('I2'));",
+          "  setTimeout(() => console.log('T1'), 0);",
+          "});"
+        ].join('\n'),
+        steps: [
+          {
+            active: 'POLL',
+            phaseLabel: 'libuv — Poll Phase',
+            explanation: 'Poll callback schedules two setImmediate callbacks (I1, I2) and one timer (T1).',
+            nextTick: [],
+            microtask: [],
+            timers: ['T1: setTimeout(0)'],
+            loop: ['Check: I1', 'Check: I2'],
+            output: ['Poll callback finished']
+          },
+          {
+            active: 'CHECK',
+            phaseLabel: 'libuv — Check Phase (I1)',
+            explanation: 'I1 executes and registers a process.nextTick and a Promise.then while I2 is still waiting in Check.',
+            nextTick: ['I1 -> nextTick'],
+            microtask: ['I1 -> Promise'],
+            timers: ['T1: setTimeout(0)'],
+            loop: ['Check: I2'],
+            output: ['Poll callback finished', 'I1']
+          },
+          {
+            active: 'NEXT_TICK',
+            phaseLabel: 'Inter-Callback Checkpoint — nextTick',
+            explanation: 'Node pauses before running I2 to drain I1 -> nextTick immediately.',
+            nextTick: [],
+            microtask: ['I1 -> Promise'],
+            timers: ['T1: setTimeout(0)'],
+            loop: ['Check: I2'],
+            output: ['Poll callback finished', 'I1', 'I1 -> nextTick']
+          },
+          {
+            active: 'MICROTASK',
+            phaseLabel: 'Inter-Callback Checkpoint — Promise',
+            explanation: 'I1 -> Promise also drains before I2 begins.',
+            nextTick: [],
+            microtask: [],
+            timers: ['T1: setTimeout(0)'],
+            loop: ['Check: I2'],
+            output: ['Poll callback finished', 'I1', 'I1 -> nextTick', 'I1 -> Promise']
+          },
+          {
+            active: 'CHECK',
+            phaseLabel: 'libuv — Check Phase (I2)',
+            explanation: 'With microtasks empty, the Check phase resumes and executes I2.',
+            nextTick: [],
+            microtask: [],
+            timers: ['T1: setTimeout(0)'],
+            loop: [],
+            output: ['Poll callback finished', 'I1', 'I1 -> nextTick', 'I1 -> Promise', 'I2']
+          },
+          {
+            active: 'TIMERS',
+            phaseLabel: 'libuv — Timers Phase (T1)',
+            explanation: 'On the next loop iteration, Timers executes T1.',
+            nextTick: [],
+            microtask: [],
+            timers: [],
+            loop: [],
+            output: ['Poll callback finished', 'I1', 'I1 -> nextTick', 'I1 -> Promise', 'I2', 'T1']
+          }
+        ]
+      }
+    };
+
+    const NODE_IDS = ['SYNC', 'NEXT_TICK', 'MICROTASK', 'TIMERS', 'PENDING', 'POLL', 'CHECK'];
+    let currentKey = 'topLevel';
+    let stepIndex = 0;
+    let timerId = null;
+
+    const elTabs = document.querySelectorAll('.scenario-tab');
+    const elPrev = document.getElementById('btn-prev');
+    const elPlay = document.getElementById('btn-play');
+    const elNext = document.getElementById('btn-next');
+    const elReset = document.getElementById('btn-reset');
+
+    function renderQueueList(id, items, emptyText) {
+      const ul = document.getElementById(id);
+      ul.innerHTML = '';
+      if (!items.length) {
+        const li = document.createElement('li');
+        li.className = 'empty';
+        li.textContent = emptyText;
+        ul.appendChild(li);
+        return;
+      }
+      for (const item of items) {
+        const li = document.createElement('li');
+        li.className = 'item';
+        li.textContent = item;
+        ul.appendChild(li);
+      }
+    }
+
+    function stopPlayback() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+        elPlay.textContent = 'Play';
+      }
+    }
+
+    function render() {
+      const scenario = SCENARIOS[currentKey];
+      const step = scenario.steps[stepIndex];
+
+      elTabs.forEach((btn) => {
+        btn.className = btn.dataset.scenario === currentKey ? 'scenario-tab primary' : 'scenario-tab';
+      });
+
+      document.getElementById('step-badge').textContent = `Step ${stepIndex + 1} / ${scenario.steps.length}`;
+      document.getElementById('phase-badge').textContent = step.phaseLabel;
+      document.getElementById('step-explanation').textContent = step.explanation;
+      document.getElementById('scenario-note').textContent = scenario.note;
+      document.getElementById('code-view').textContent = scenario.code;
+
+      NODE_IDS.forEach((id) => {
+        const rect = document.getElementById(`node-${id}`);
+        const isActive = id === step.active;
+        rect.setAttribute('fill', isActive ? 'var(--primary)' : 'var(--secondary)');
+        rect.setAttribute('stroke', isActive ? 'var(--primary)' : 'var(--border)');
+        rect.setAttribute('stroke-width', isActive ? '2.5' : '1.5');
+        const nextSibling = rect.nextElementSibling;
+        if (nextSibling && nextSibling.tagName.toLowerCase() === 'text') {
+          nextSibling.setAttribute('fill', isActive ? 'var(--primary-fg)' : 'var(--fg)');
+        }
+        const secondLine = nextSibling && nextSibling.nextElementSibling;
+        if (secondLine && secondLine.tagName.toLowerCase() === 'text') {
+          secondLine.setAttribute('fill', isActive ? 'var(--primary-fg)' : 'var(--muted)');
+        }
+      });
+
+      renderQueueList('q-nextTick', step.nextTick, 'empty');
+      renderQueueList('q-microtask', step.microtask, 'empty');
+      renderQueueList('q-timers', step.timers, 'empty');
+      renderQueueList('q-loop', step.loop, 'empty');
+
+      const logEl = document.getElementById('output-log');
+      logEl.innerHTML = '';
+      step.output.forEach((line, idx) => {
+        const li = document.createElement('li');
+        li.className = 'out-item';
+        const num = document.createElement('span');
+        num.className = 'out-idx';
+        num.textContent = `${idx + 1}.`;
+        const text = document.createElement('span');
+        text.textContent = line;
+        li.appendChild(num);
+        li.appendChild(text);
+        logEl.appendChild(li);
+      });
+
+      elPrev.disabled = stepIndex === 0;
+      elNext.disabled = stepIndex === scenario.steps.length - 1;
+    }
+
+    elTabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stopPlayback();
+        currentKey = btn.dataset.scenario;
+        stepIndex = 0;
+        render();
+      });
+    });
+
+    elPrev.addEventListener('click', () => {
+      stopPlayback();
+      if (stepIndex > 0) {
+        stepIndex -= 1;
+        render();
+      }
+    });
+
+    elNext.addEventListener('click', () => {
+      stopPlayback();
+      const max = SCENARIOS[currentKey].steps.length - 1;
+      if (stepIndex < max) {
+        stepIndex += 1;
+        render();
+      }
+    });
+
+    elReset.addEventListener('click', () => {
+      stopPlayback();
+      stepIndex = 0;
+      render();
+    });
+
+    elPlay.addEventListener('click', () => {
+      if (timerId !== null) {
+        stopPlayback();
+        return;
+      }
+      const max = SCENARIOS[currentKey].steps.length - 1;
+      if (stepIndex >= max) {
+        stepIndex = 0;
+        render();
+      }
+      elPlay.textContent = 'Pause';
+      timerId = setInterval(() => {
+        if (stepIndex < SCENARIOS[currentKey].steps.length - 1) {
+          stepIndex += 1;
+          render();
+        } else {
+          stopPlayback();
+        }
+      }, 1500);
+    });
+
+    render();
+  </script>
+</body>
+</html>
