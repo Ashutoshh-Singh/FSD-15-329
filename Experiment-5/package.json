@@ -1,0 +1,10 @@
+{
+  "name": "fsd-15-329-experiment-5",
+  "version": "1.0.0",
+  "description": "Experiment 5: Node.js HTTP routes handling GET, POST, PUT, and DELETE.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js"
+  }
+}
