@@ -1,0 +1,10 @@
+{
+  "name": "fsd-15-329-experiment-2",
+  "version": "1.0.0",
+  "description": "Experiment 2: File CRUD operations using Node.js fs and fs/promises.",
+  "private": true,
+  "scripts": {
+    "start": "node fs-crud.js",
+    "test": "node --test test.js"
+  }
+}
