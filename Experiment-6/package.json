@@ -1,0 +1,13 @@
+{
+  "name": "fsd-15-329-experiment-6",
+  "version": "1.0.0",
+  "description": "Experiment 6: Express.js server serving separate HTML files via fs module.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

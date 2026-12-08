@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home — Express HTML Server</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #0f172a; }
+    nav { display: flex; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid #cbd5e1; margin-bottom: 24px; }
+    a { color: #2563eb; text-decoration: none; font-weight: 500; }
+    a[aria-current="page"] { color: #0f172a; text-decoration: underline; }
+    .card { padding: 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/" aria-current="page">Home</a>
+    <a href="/about">About</a>
+    <a href="/contact">Contact</a>
+  </nav>
+  <h1>Welcome to Home Page</h1>
+  <div class="card">
+    <p>This page is served from <code>pages/index.html</code> using Express.js and Node's <code>fs</code> module.</p>
+  </div>
+</body>
+</html>
