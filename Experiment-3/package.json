@@ -1,0 +1,10 @@
+{
+  "name": "fsd-15-329-experiment-3",
+  "version": "1.0.0",
+  "description": "Experiment 3: Basic Node.js HTTP server using http.createServer().",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js"
+  }
+}
